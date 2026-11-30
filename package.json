@@ -1,0 +1,31 @@
+{
+  "name": "notion-zip-to-pdf",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "fixture": "node scripts/make-fixture.mjs"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@sparticuz/chromium": "^158.0.0",
+    "@vercel/blob": "^2.9.0",
+    "cheerio": "^1.2.0",
+    "fflate": "^0.8.3",
+    "next": "^16.4.6",
+    "pdf-lib": "^1.17.1",
+    "puppeteer-core": "^25.19.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "twemoji-colr-font": "^15.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.3"
+  }
+}
