@@ -1,5 +1,4 @@
-import { issueSignedToken } from '@vercel/blob';
-import { handleUploadPresigned, type HandleUploadPresignedBody } from '@vercel/blob/client';
+import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
 import { blobEnabled, DIRECT_UPLOAD_BYTES, MAX_ZIP_BYTES } from '@/lib/limits';
 
 export const runtime = 'nodejs';
@@ -16,7 +15,7 @@ export function GET(): Response {
 }
 
 /**
- * Issues a short-lived presigned URL so the browser can put a large archive
+ * Issues a short-lived client token so the browser can put a large archive
  * straight into the private Blob store, past the request size limit of functions.
  */
 export async function POST(request: Request): Promise<Response> {
@@ -24,22 +23,21 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: 'Vercel Blob nie jest skonfigurowany.' }, { status: 501 });
   }
   try {
-    const body = (await request.json()) as HandleUploadPresignedBody;
-    const result = await handleUploadPresigned({
+    const body = (await request.json()) as HandleUploadBody;
+    const result = await handleUpload({
       body,
       request,
-      getSignedToken: async (pathname) => {
+      onBeforeGenerateToken: async (pathname) => {
         if (!BLOB_PATH.test(pathname)) throw new Error('Nieprawidłowa ścieżka pliku.');
-        const validUntil = Date.now() + 15 * 60 * 1000;
-        const token = await issueSignedToken({
-          pathname,
-          operations: ['put'],
-          validUntil,
+        return {
+          allowedContentTypes: ['application/zip'],
           maximumSizeInBytes: MAX_ZIP_BYTES,
-        });
-        // The convert route deletes the archive right away. The one day TTL
-        // covers uploads that were never converted.
-        return { token, urlOptions: { validUntil, maximumSizeInBytes: MAX_ZIP_BYTES, ttlDays: 1 } };
+          validUntil: Date.now() + 15 * 60 * 1000,
+          addRandomSuffix: false,
+          // The convert route deletes the archive right away. The one day TTL
+          // covers uploads that were never converted.
+          ttlDays: 1,
+        };
       },
     });
     return Response.json(result);
