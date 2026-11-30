@@ -15,8 +15,9 @@ export const MAX_ZIP_ENTRIES = 20_000;
  */
 export const DIRECT_UPLOAD_BYTES = process.env.VERCEL ? 4 * MB : MAX_ZIP_BYTES;
 
+/** Client uploads are signed with the store's read-write token. */
 export function blobEnabled(): boolean {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+  return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 }
 
 /** An error whose message is safe and meant to be shown to the user. */

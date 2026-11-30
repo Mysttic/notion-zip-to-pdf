@@ -1,6 +1,6 @@
 'use client';
 
-import { uploadPresigned } from '@vercel/blob/client';
+import { upload } from '@vercel/blob/client';
 import { useEffect, useState, type DragEvent } from 'react';
 import { DEFAULT_OPTIONS, type ConvertOptions, type PageBreakMode, type PaperFormat } from '@/lib/options';
 
@@ -21,6 +21,7 @@ interface Result {
 }
 
 const MB = 1024 * 1024;
+const MULTIPART_BYTES = 16 * MB;
 
 function formatSize(bytes: number): string {
   return bytes >= MB ? `${(bytes / MB).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} kB`;
@@ -104,10 +105,12 @@ export default function Home() {
       );
     }
     const pathname = `uploads/${crypto.randomUUID()}.zip`;
-    await uploadPresigned(pathname, source, {
+    await upload(pathname, source, {
       access: 'private',
       handleUploadUrl: '/api/upload',
       contentType: 'application/zip',
+      // Bigger archives go up in parallel parts, with retries per part.
+      multipart: source.size > MULTIPART_BYTES,
       onUploadProgress: (event) => setProgress(Math.round(event.percentage)),
     });
     setPhase('converting');
