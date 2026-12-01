@@ -13,9 +13,9 @@ numbers and bookmarks.
 
 ![The upload page with an export picked and the document settings](docs/img/app.png)
 
-Notion's own PDF export works well for a single page. Once a page has subpages, the export
-offers HTML only: a folder of separate files that is hard to print as one document. This tool
-takes that ZIP and builds the document Notion does not.
+Notion's own PDF export works well for a single page. For a page with subpages you usually end
+up with the HTML export: a folder of separate files that is hard to print as one document. This
+tool takes that ZIP and builds the single document out of it.
 
 - **Subpages become sections.** The folder structure of the export becomes sections numbered
   1, 1.1, 1.1.1, in the order in which each page links to its subpages. Rows of an inline

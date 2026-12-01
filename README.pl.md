@@ -10,9 +10,9 @@ treści, numerami stron i zakładkami.
 
 ![Strona wysyłki z wybranym eksportem i ustawieniami dokumentu](docs/img/app.png)
 
-Eksport do PDF w Notion sprawdza się dla pojedynczej strony. Gdy strona ma podstrony, Notion
-pozwala wyeksportować ją tylko jako HTML: folder osobnych plików, który trudno wydrukować jako
-jeden dokument. To narzędzie bierze ten ZIP i składa z niego dokument, którego Notion nie robi.
+Eksport do PDF w Notion sprawdza się dla pojedynczej strony. Gdy strona ma podstrony, zwykle
+zostaje eksport do HTML: folder osobnych plików, który trudno wydrukować jako jeden dokument.
+To narzędzie bierze ten ZIP i składa z niego jeden dokument.
 
 - **Podstrony stają się sekcjami.** Struktura folderów eksportu zamienia się w sekcje
   numerowane 1, 1.1, 1.1.1, w kolejności, w jakiej każda strona linkuje do swoich podstron.
