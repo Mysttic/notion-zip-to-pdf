@@ -201,6 +201,18 @@ export default function Home() {
         </ol>
       </details>
 
+      <details className="help">
+        <summary>Co dzieje się z plikiem</summary>
+        <ul>
+          <li>Plik jest przetwarzany w pamięci serwera i nigdzie nie jest zapisywany. Gotowy PDF trafia prosto do Ciebie.</li>
+          <li>
+            Pliki powyżej 4 MB czekają na konwersję w prywatnym magazynie Vercel Blob. Znikają zaraz po niej, a gdy
+            konwersja się nie odbędzie, usuwają się same najpóźniej po 2 dniach.
+          </li>
+          <li>Bez kont, ciasteczek i analityki. Serwer działa na Vercel, w regionie USA.</li>
+        </ul>
+      </details>
+
       <fieldset className="options" disabled={busy}>
         <legend>Ustawienia dokumentu</legend>
 
@@ -301,6 +313,10 @@ export default function Home() {
           </p>
         )}
       </div>
+
+      <footer className="foot">
+        <a href="https://github.com/Mysttic/notion-zip-to-pdf">Kod źródłowy i dokumentacja na GitHub</a>
+      </footer>
     </main>
   );
 }

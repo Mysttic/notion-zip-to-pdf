@@ -195,6 +195,8 @@ export async function renderPdf(doc: BuiltDocument, entries: Entries): Promise<R
     const page = await browser.newPage();
     // The archive is untrusted input: no scripts, and no network beyond the rules in route().
     await page.setJavaScriptEnabled(false);
+    // Files from the archive must not land in the browser's disk cache.
+    await page.setCacheEnabled(false);
     await page.setRequestInterception(true);
     page.on('request', (request) => {
       route(request, doc, entries).catch(() => request.abort().catch(() => undefined));
