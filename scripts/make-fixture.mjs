@@ -135,10 +135,10 @@ blockquote { font-size: 1.25em; margin: 1em 0; padding-left: 1em; border-left: 3
 `;
 
 const LOREM = [
-  'Zażółć gęślą jaźń. Ten akapit sprawdza polskie znaki diakrytyczne oraz zawijanie dłuższego tekstu w obrębie strony, tak aby układ wydruku dało się ocenić na pierwszy rzut oka.',
-  'System składa się z kilku niezależnych usług, które komunikują się przez kolejkę zdarzeń. Każda usługa ma własną bazę danych i wystawia interfejs HTTP opisany w dalszej części dokumentacji.',
-  'Konfiguracja odbywa się przez zmienne środowiskowe. Wartości domyślne są dobrane tak, żeby środowisko lokalne uruchamiało się bez dodatkowych kroków, a środowisko produkcyjne wymagało jawnego podania sekretów.',
-  'Przed wdrożeniem należy uruchomić zestaw testów integracyjnych. Testy tworzą tymczasową bazę, ładują dane przykładowe i sprawdzają najważniejsze ścieżki od początku do końca.',
+  'This documentation describes how the system is built, how to run it and how to use its interface. Each chapter matches one subpage in Notion, so the right place is easy to find both on screen and on paper.',
+  'The system consists of several independent services that talk to each other through an event queue. Each service owns its database and exposes an HTTP interface described later in this document.',
+  'Configuration happens through environment variables. The defaults let a local environment start without extra steps, while production requires every secret to be set explicitly.',
+  'Before a release, run the integration test suite. The tests create a temporary database, load sample data and check the most important paths from start to finish.',
 ];
 let blockCounter = 0;
 const bid = () => uuid(`block-${(blockCounter += 1)}`);
@@ -185,19 +185,19 @@ function write(page, body, properties = '') {
   );
 }
 
-const root = definePage('Dokumentacja projektu', '📘', null);
-const intro = definePage('Wprowadzenie', '👋', root);
-const install = definePage('Instalacja', '⚙️', root);
-const requirements = definePage('Wymagania', '📋', install);
-const config = definePage('Konfiguracja', '🔧', install);
-const envVars = definePage('Zmienne środowiskowe', '🔑', config);
+const root = definePage('Project documentation', '📘', null);
+const intro = definePage('Introduction', '👋', root);
+const install = definePage('Installation', '⚙️', root);
+const requirements = definePage('Requirements', '📋', install);
+const config = definePage('Configuration', '🔧', install);
+const envVars = definePage('Environment variables', '🔑', config);
 const api = definePage('API', '🔌', root);
-const auth = definePage('Uwierzytelnianie', '🔒', api);
-const endpoints = definePage('Endpointy', '🧭', api);
-const notes = definePage('Notatki', '', root);
+const auth = definePage('Authentication', '🔒', api);
+const endpoints = definePage('Endpoints', '🧭', api);
+const notes = definePage('Notes', '', root);
 
 // Inline database: rows live in a folder that has no HTML file of its own.
-const dbName = `Zadania ${id('Zadania')}`;
+const dbName = `Tasks ${id('Tasks')}`;
 const row = (title) => {
   const name = `${title} ${id(title)}`;
   const dir = posix.join(root.dir, root.name, dbName);
@@ -205,70 +205,70 @@ const row = (title) => {
   pages.push(page);
   return page;
 };
-const task1 = row('Migracja bazy danych');
-const task2 = row('Przegląd bezpieczeństwa');
-files[posix.join(root.dir, root.name, `${dbName}.csv`)] = Buffer.from('Name,Status\nMigracja bazy danych,Gotowe\n', 'utf8');
+const task1 = row('Database migration');
+const task2 = row('Security review');
+files[posix.join(root.dir, root.name, `${dbName}.csv`)] = Buffer.from('Name,Status\nDatabase migration,Done\n', 'utf8');
 
 const headingId = bid();
 write(
   root,
-  `<nav id="${bid()}" class="block-color-gray table_of_contents"><div class="table_of_contents-item table_of_contents-indent-0"><a class="table_of_contents-link" href="#${headingId}">Architektura</a></div></nav>` +
-    p('Ten dokument opisuje <strong>architekturę</strong>, <em>instalację</em> i <code>API</code> projektu. Zobacz też ' +
-      `<a href="${rel(root, endpoints.path)}">Endpointy</a> oraz <a href="https://example.com/">stronę projektu</a>.`) +
-    `<figure class="block-color-gray_background callout" style="white-space:pre-wrap;display:flex" id="${bid()}"><div style="font-size:1.5em"><span class="icon">💡</span></div><div style="width:100%">${p('Wskazówka: sekcje poniżej odpowiadają podstronom w Notion.')}</div></figure>` +
-    `<h1 id="${headingId}" class="">Architektura</h1>` +
+  `<nav id="${bid()}" class="block-color-gray table_of_contents"><div class="table_of_contents-item table_of_contents-indent-0"><a class="table_of_contents-link" href="#${headingId}">Architecture</a></div></nav>` +
+    p('This document covers the <strong>architecture</strong>, <em>installation</em> and <code>API</code> of the project. See also ' +
+      `<a href="${rel(root, endpoints.path)}">Endpoints</a> and the <a href="https://example.com/">project website</a>.`) +
+    `<figure class="block-color-gray_background callout" style="white-space:pre-wrap;display:flex" id="${bid()}"><div style="font-size:1.5em"><span class="icon">💡</span></div><div style="width:100%">${p('Tip: the sections below match the subpages in Notion.')}</div></figure>` +
+    `<h1 id="${headingId}" class="">Architecture</h1>` +
     paragraphs(2) +
-    image(root, 'architektura.png', 528, 'Schemat architektury', (x, y) => [40 + x * 120, 110 + y * 90, 200]) +
-    h(2, 'Komponenty') +
-    `<ul id="${bid()}" class="bulleted-list"><li style="list-style-type:disc">Brama API</li></ul>` +
-    `<ul id="${bid()}" class="bulleted-list"><li style="list-style-type:disc">Kolejka zdarzeń</li></ul>` +
-    h(3, 'Zależności') +
+    image(root, 'architecture.png', 528, 'Architecture overview', (x, y) => [40 + x * 120, 110 + y * 90, 200]) +
+    h(2, 'Components') +
+    `<ul id="${bid()}" class="bulleted-list"><li style="list-style-type:disc">API gateway</li></ul>` +
+    `<ul id="${bid()}" class="bulleted-list"><li style="list-style-type:disc">Event queue</li></ul>` +
+    h(3, 'Dependencies') +
     `<ol type="1" id="${bid()}" class="numbered-list" start="1"><li>PostgreSQL</li></ol>` +
     `<ol type="1" id="${bid()}" class="numbered-list" start="2"><li>Redis</li></ol>` +
-    `<div id="${bid()}" class="column-list"><div id="${bid()}" style="width:50%" class="column">${p('Lewa kolumna z opisem.')}</div><div id="${bid()}" style="width:50%" class="column">${p('Prawa kolumna z opisem.')}</div></div>` +
+    `<div id="${bid()}" class="column-list"><div id="${bid()}" style="width:50%" class="column">${p('Left column with a description.')}</div><div id="${bid()}" style="width:50%" class="column">${p('Right column with a description.')}</div></div>` +
     subpage(root, intro) +
     subpage(root, install) +
     subpage(root, api) +
-    `<div id="${bid()}" class="collection-content"><h4 class="collection-title">Zadania</h4><table class="collection-content"><thead><tr><th>Name</th><th>Status</th></tr></thead><tbody>` +
-    `<tr id="${bid()}"><td class="cell-title"><a href="${rel(root, task1.path)}">${task1.title}</a></td><td class="cell-status"><span class="selected-value select-value-color-green">Gotowe</span></td></tr>` +
-    `<tr id="${bid()}"><td class="cell-title"><a href="${rel(root, task2.path)}">${task2.title}</a></td><td class="cell-status"><span class="selected-value select-value-color-yellow">W toku</span></td></tr>` +
+    `<div id="${bid()}" class="collection-content"><h4 class="collection-title">Tasks</h4><table class="collection-content"><thead><tr><th>Name</th><th>Status</th></tr></thead><tbody>` +
+    `<tr id="${bid()}"><td class="cell-title"><a href="${rel(root, task1.path)}">${task1.title}</a></td><td class="cell-status"><span class="selected-value select-value-color-green">Done</span></td></tr>` +
+    `<tr id="${bid()}"><td class="cell-title"><a href="${rel(root, task2.path)}">${task2.title}</a></td><td class="cell-status"><span class="selected-value select-value-color-yellow">In progress</span></td></tr>` +
     '</tbody></table><br/><br/></div>',
 );
 
-write(intro, paragraphs(3) + `<blockquote id="${bid()}" class="">Dobra dokumentacja oszczędza czas wszystkim.</blockquote>` + `<hr id="${bid()}"/>` + paragraphs(2, 2));
+write(intro, paragraphs(3) + `<blockquote id="${bid()}" class="">Good documentation saves everyone time.</blockquote>` + `<hr id="${bid()}"/>` + paragraphs(2, 2));
 
 write(
   install,
-  p('Instalacja składa się z dwóch kroków opisanych w podrozdziałach.') +
+  p('Installation takes two steps, described in the subsections.') +
     subpage(install, requirements) +
     subpage(install, config) +
-    h(1, 'Szybki start') +
+    h(1, 'Quick start') +
     '<script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism.min.css" rel="stylesheet"/>' +
-    `<pre id="${bid()}" class="code"><code class="language-Bash">git clone https://example.com/projekt.git\ncd projekt\nnpm install\nnpm run dev -- --port 3000 --very-long-flag=some-very-long-value-that-should-wrap-instead-of-overflowing-the-page-width</code></pre>` +
-    image(install, 'zrzut.png', 400, 'Zrzut ekranu po uruchomieniu', (x, y) => [230, 180 - y * 60, 90 + x * 100]) +
-    `<ul id="${bid()}" class="to-do-list"><li><div class="checkbox checkbox-on"></div> <span class="to-do-children-checked">Sklonuj repozytorium</span><div class="indented"></div></li></ul>` +
-    `<ul id="${bid()}" class="to-do-list"><li><div class="checkbox checkbox-off"></div> <span class="to-do-children-unchecked">Uruchom testy</span><div class="indented"></div></li></ul>` +
-    `<ul id="${bid()}" class="toggle"><li><details><summary>Rozwiązywanie problemów</summary>${p('Zawartość zwiniętego bloku musi być widoczna w PDF.')}</details></li></ul>`,
+    `<pre id="${bid()}" class="code"><code class="language-Bash">git clone https://example.com/project.git\ncd project\nnpm install\nDATABASE_URL=postgres://localhost:5432/project REDIS_URL=redis://localhost:6379 LOG_LEVEL=debug npm run dev -- --port 3000</code></pre>` +
+    image(install, 'screenshot.png', 400, 'Screenshot after the first start', (x, y) => [230, 180 - y * 60, 90 + x * 100]) +
+    `<ul id="${bid()}" class="to-do-list"><li><div class="checkbox checkbox-on"></div> <span class="to-do-children-checked">Clone the repository</span><div class="indented"></div></li></ul>` +
+    `<ul id="${bid()}" class="to-do-list"><li><div class="checkbox checkbox-off"></div> <span class="to-do-children-unchecked">Run the tests</span><div class="indented"></div></li></ul>` +
+    `<ul id="${bid()}" class="toggle"><li><details><summary>Troubleshooting</summary>${p('If port 3000 is taken, start the server with --port 3001. Toggles are printed open in the PDF.')}</details></li></ul>`,
 );
 
 write(
   requirements,
-  `<table id="${bid()}" class="simple-table"><thead class="simple-table-header"><tr id="${bid()}"><th class="simple-table-header-color simple-table-header">Składnik</th><th class="simple-table-header-color simple-table-header">Wersja</th></tr></thead><tbody><tr id="${bid()}"><td>Node.js</td><td>22 lub nowszy</td></tr><tr id="${bid()}"><td>PostgreSQL</td><td>16</td></tr></tbody></table>` +
+  `<table id="${bid()}" class="simple-table"><thead class="simple-table-header"><tr id="${bid()}"><th class="simple-table-header-color simple-table-header">Component</th><th class="simple-table-header-color simple-table-header">Version</th></tr></thead><tbody><tr id="${bid()}"><td>Node.js</td><td>22 or newer</td></tr><tr id="${bid()}"><td>PostgreSQL</td><td>16</td></tr></tbody></table>` +
     paragraphs(2, 1),
 );
 
 // A page with no content of its own, only a subpage.
 write(config, subpage(config, envVars));
-write(envVars, h(2, 'Lista zmiennych') + paragraphs(6) + p(`Powrót do <a href="${rel(envVars, root.path)}">strony głównej</a>.`));
-write(api, p('Interfejs HTTP w stylu REST.') + subpage(api, endpoints) + subpage(api, auth) + paragraphs(8, 1));
-write(auth, h(1, 'Tokeny') + paragraphs(5) + h(2, 'Odświeżanie') + paragraphs(4, 2));
-write(endpoints, h(1, 'Użytkownicy') + paragraphs(7, 3) + h(1, 'Zamówienia') + paragraphs(7));
-write(notes, p('Strona bez odnośnika na stronie głównej trafia na koniec dokumentu. 🚀'));
+write(envVars, h(2, 'List of variables') + paragraphs(6) + p(`Back to the <a href="${rel(envVars, root.path)}">main page</a>.`));
+write(api, p('A REST style HTTP interface.') + subpage(api, endpoints) + subpage(api, auth) + paragraphs(8, 1));
+write(auth, h(1, 'Tokens') + paragraphs(5) + h(2, 'Refreshing') + paragraphs(4, 2));
+write(endpoints, h(1, 'Users') + paragraphs(7, 3) + h(1, 'Orders') + paragraphs(7));
+write(notes, p('A page that the main page does not link to goes to the end of the document. 🚀'));
 
 const props = (status, color) =>
   `<table class="properties"><tbody><tr class="property-row property-row-status"><th>Status</th><td><span class="selected-value select-value-color-${color}">${status}</span></td></tr></tbody></table>`;
-write(task1, paragraphs(2), props('Gotowe', 'green'));
-write(task2, paragraphs(1, 3), props('W toku', 'yellow'));
+write(task1, paragraphs(2), props('Done', 'green'));
+write(task2, paragraphs(1, 3), props('In progress', 'yellow'));
 
 mkdirSync('fixtures', { recursive: true });
 const output = path.join('fixtures', 'notion-export.zip');

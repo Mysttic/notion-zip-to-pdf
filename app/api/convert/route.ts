@@ -19,12 +19,12 @@ interface Input {
 }
 
 function tooLarge(): UserError {
-  return new UserError(`Plik ZIP przekracza limit ${Math.round(MAX_ZIP_BYTES / 1024 / 1024)} MB.`, 413);
+  return new UserError(`The ZIP file is over the ${Math.round(MAX_ZIP_BYTES / 1024 / 1024)} MB limit.`, 413);
 }
 
 async function readFromBlob(pathname: string, body: Record<string, unknown>): Promise<Input> {
   const result = await get(pathname, { access: 'private', useCache: false });
-  if (!result || result.statusCode !== 200) throw new UserError('Nie znaleziono wysłanego pliku.', 404);
+  if (!result || result.statusCode !== 200) throw new UserError('The uploaded file was not found.', 404);
   if (result.blob.size > MAX_ZIP_BYTES) throw tooLarge();
   return {
     zip: new Uint8Array(await new Response(result.stream).arrayBuffer()),
@@ -38,10 +38,10 @@ async function readFromForm(request: Request): Promise<Input> {
   try {
     form = await request.formData();
   } catch {
-    throw new UserError('Nieprawidłowe żądanie.');
+    throw new UserError('Invalid request.');
   }
   const file = form.get('file');
-  if (!(file instanceof File)) throw new UserError('Brak pliku ZIP.');
+  if (!(file instanceof File)) throw new UserError('No ZIP file in the request.');
   if (file.size > MAX_ZIP_BYTES) throw tooLarge();
   let options: unknown = {};
   try {
@@ -58,7 +58,7 @@ function fileName(title: string): string {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 120);
-  return `${cleaned || 'dokument'}.pdf`;
+  return `${cleaned || 'document'}.pdf`;
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -68,7 +68,7 @@ export async function POST(request: Request): Promise<Response> {
     if ((request.headers.get('content-type') ?? '').includes('application/json')) {
       const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
       const pathname = body && typeof body.pathname === 'string' ? body.pathname : '';
-      if (!body || !BLOB_PATH.test(pathname)) throw new UserError('Nieprawidłowe żądanie.');
+      if (!body || !BLOB_PATH.test(pathname)) throw new UserError('Invalid request.');
       blobPath = pathname;
       input = await readFromBlob(pathname, body);
     } else {
@@ -86,7 +86,7 @@ export async function POST(request: Request): Promise<Response> {
     return new Response(new Blob([pdf as Uint8Array<ArrayBuffer>]).stream(), {
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `attachment; filename="dokument.pdf"; filename*=UTF-8''${encodeURIComponent(name)}`,
+        'Content-Disposition': `attachment; filename="document.pdf"; filename*=UTF-8''${encodeURIComponent(name)}`,
         'Cache-Control': 'no-store',
         'X-File-Name': encodeURIComponent(name),
         'X-Notion-Pages': String(document.pageCount),
@@ -98,7 +98,7 @@ export async function POST(request: Request): Promise<Response> {
       return Response.json({ error: error.message }, { status: error.status });
     }
     console.error('Conversion failed', error);
-    return Response.json({ error: 'Konwersja nie powiodła się.' }, { status: 500 });
+    return Response.json({ error: 'The conversion failed.' }, { status: 500 });
   } finally {
     // The uploaded archive is only needed for the duration of this request.
     if (blobPath) await del(blobPath).catch(() => undefined);

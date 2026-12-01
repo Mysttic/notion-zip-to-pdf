@@ -20,7 +20,7 @@ export function GET(): Response {
  */
 export async function POST(request: Request): Promise<Response> {
   if (!blobEnabled()) {
-    return Response.json({ error: 'Vercel Blob nie jest skonfigurowany.' }, { status: 501 });
+    return Response.json({ error: 'Vercel Blob is not configured.' }, { status: 501 });
   }
   try {
     const body = (await request.json()) as HandleUploadBody;
@@ -28,7 +28,7 @@ export async function POST(request: Request): Promise<Response> {
       body,
       request,
       onBeforeGenerateToken: async (pathname) => {
-        if (!BLOB_PATH.test(pathname)) throw new Error('Nieprawidłowa ścieżka pliku.');
+        if (!BLOB_PATH.test(pathname)) throw new Error('Invalid file path.');
         return {
           allowedContentTypes: ['application/zip'],
           maximumSizeInBytes: MAX_ZIP_BYTES,

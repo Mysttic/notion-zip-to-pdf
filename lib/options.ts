@@ -22,7 +22,7 @@ export const DEFAULT_OPTIONS: ConvertOptions = {
   cover: true,
   toc: true,
   tocDepth: 3,
-  tocTitle: 'Spis treści',
+  tocTitle: 'Contents',
   numbering: true,
   pageBreaks: 'chapter',
   dropChildLinks: true,

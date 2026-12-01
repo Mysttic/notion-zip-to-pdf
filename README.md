@@ -1,15 +1,10 @@
 # Notion ZIP to PDF
 
-**English** · [Polski](README.pl.md)
-
 **Turns a Notion page with all its subpages into one PDF.** Drop the HTML export, get back a
 single document where every subpage is a numbered section, with a table of contents, page
 numbers and bookmarks.
 
 **Try it:** [notion-zip-to-pdf.vercel.app](https://notion-zip-to-pdf.vercel.app)
-
-> **The interface is in Polish.** The documentation is in English. Polish labels are quoted
-> below so you can find them on screen.
 
 ![The upload page with an export picked and the document settings](docs/img/app.png)
 
@@ -40,24 +35,24 @@ tool takes that ZIP and builds the single document out of it.
    corner, **Export**.
 2. Set **Export format** to **HTML**, turn on **Include subpages** and **Create folders for
    subpages**, and export.
-3. Drop the downloaded ZIP, without unpacking it, on the page ("Przeciągnij plik ZIP tutaj"),
-   adjust the settings and click "Konwertuj do PDF". The PDF downloads on its own.
+3. Drop the downloaded ZIP on the page without unpacking it, adjust the settings and click
+   **Convert to PDF**. The PDF downloads on its own.
 
 The export is also accepted without folders for subpages: the hierarchy is then read from the
 subpage links. Large exports that Notion splits into `Export-...-Part-N.zip` files inside one
 archive are unpacked as well.
 
-| Setting | Label in the app | Default |
-|---|---|---|
-| Document title | "Tytuł dokumentu" | title of the top page |
-| Paper size | "Format strony" | A4 |
-| Where a new page starts | "Nowa strona" | before each chapter |
-| Cover page | "Strona tytułowa" | on |
-| Section numbers | "Numeracja sekcji" | on |
-| Table of contents | "Spis treści z numerami stron" | on |
-| Levels in the table of contents | "Poziomy w spisie treści" | 3 |
-| Heading of the table of contents | "Nagłówek spisu treści" | "Spis treści" |
-| Drop links to subpages from the text | "Usuń z treści odnośniki do podstron" | on |
+| Setting | Default |
+|---|---|
+| Document title | title of the top page |
+| Paper size | A4 |
+| Start a new page | before each chapter |
+| Cover page | on |
+| Section numbers | on |
+| Table of contents with page numbers | on |
+| Table of contents heading | "Contents" |
+| Levels in the table of contents | 3 |
+| Remove links to subpages from the text | on |
 
 The last setting removes the "link to page" blocks, since each of those subpages follows as its
 own section anyway. Links written inside text stay and point into the PDF.

@@ -114,7 +114,7 @@ function parsePages(entries: Entries): Map<string, PageNode> {
     const $ = cheerio.load(decoder.decode(bytes));
     const fileTitle = stripId(posix.basename(name).replace(/\.html?$/i, ''));
     const title =
-      $('article header .page-title').first().text() || $('head title').first().text() || fileTitle || 'Bez tytułu';
+      $('article header .page-title').first().text() || $('head title').first().text() || fileTitle || 'Untitled';
     pages.set(name, {
       path: name,
       dir: posix.dirname(name),
@@ -396,7 +396,7 @@ export async function buildDocument(
 ): Promise<BuiltDocument> {
   const pages = parsePages(entries);
   if (pages.size === 0) {
-    throw new UserError('W archiwum nie ma stron HTML. Wyeksportuj stronę z Notion w formacie HTML.');
+    throw new UserError('The archive has no HTML pages. Export the page from Notion in the HTML format.');
   }
   collectLinks(pages);
   const roots = buildTree(pages);
@@ -406,7 +406,7 @@ export async function buildDocument(
   // chapters. With several top level pages, each of them is a chapter.
   const single = roots.length === 1 ? roots[0] : null;
   const chapters = single ? single.children : roots;
-  const title = options.title || single?.title || fallbackTitle || 'Dokument';
+  const title = options.title || single?.title || fallbackTitle || 'Document';
 
   const ordered: PageNode[] = [];
   const number = (nodes: PageNode[], prefix: string, depth: number) => {

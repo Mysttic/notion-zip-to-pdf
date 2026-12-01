@@ -50,14 +50,14 @@ function extract(data: Uint8Array, out: Entries, budget: Budget, depth: number):
         budget.files += 1;
         budget.bytes += file.originalSize;
         if (budget.files > MAX_ZIP_ENTRIES || budget.bytes > MAX_UNZIPPED_BYTES) {
-          throw new UserError('Archiwum po rozpakowaniu jest zbyt duże.', 413);
+          throw new UserError('The archive is too large once unpacked.', 413);
         }
         return true;
       },
     });
   } catch (error) {
     if (error instanceof UserError) throw error;
-    throw new UserError('To nie jest poprawny plik ZIP.');
+    throw new UserError('This is not a valid ZIP file.');
   }
 
   for (const [rawName, bytes] of Object.entries(files)) {

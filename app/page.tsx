@@ -68,7 +68,7 @@ export default function Home() {
   function pick(candidate: File | undefined) {
     if (!candidate || busy) return;
     if (!/\.zip$/i.test(candidate.name)) {
-      setError('Wybierz plik ZIP z eksportu Notion.');
+      setError('Pick the ZIP file of a Notion export.');
       setPhase('error');
       return;
     }
@@ -87,7 +87,7 @@ export default function Home() {
   async function send(source: File): Promise<Response> {
     const config = (await fetch('/api/upload').then((response) => response.json())) as UploadConfig;
     if (source.size > config.maxZip) {
-      throw new Error(`Plik przekracza limit ${Math.round(config.maxZip / MB)} MB.`);
+      throw new Error(`The file is over the ${Math.round(config.maxZip / MB)} MB limit.`);
     }
 
     if (source.size <= config.directLimit) {
@@ -100,19 +100,24 @@ export default function Home() {
 
     if (!config.blob) {
       throw new Error(
-        `Pliki powyżej ${Math.round(config.directLimit / MB)} MB wymagają Vercel Blob. ` +
-          'Podłącz do projektu prywatny Blob store.',
+        `Files over ${Math.round(config.directLimit / MB)} MB need Vercel Blob. ` +
+          'Connect a private Blob store to the project.',
       );
     }
     const pathname = `uploads/${crypto.randomUUID()}.zip`;
-    await upload(pathname, source, {
-      access: 'private',
-      handleUploadUrl: '/api/upload',
-      contentType: 'application/zip',
-      // Bigger archives go up in parallel parts, with retries per part.
-      multipart: source.size > MULTIPART_BYTES,
-      onUploadProgress: (event) => setProgress(Math.round(event.percentage)),
-    });
+    try {
+      await upload(pathname, source, {
+        access: 'private',
+        handleUploadUrl: '/api/upload',
+        contentType: 'application/zip',
+        // Bigger archives go up in parallel parts, with retries per part.
+        multipart: source.size > MULTIPART_BYTES,
+        onUploadProgress: (event) => setProgress(Math.round(event.percentage)),
+      });
+    } catch {
+      // The SDK hides the status code, so a rate limit and a network failure look the same here.
+      throw new Error('The upload failed. Try again in a few minutes.');
+    }
     setPhase('converting');
     return fetch('/api/convert', {
       method: 'POST',
@@ -129,12 +134,15 @@ export default function Home() {
     setResult(null);
     try {
       const response = await send(file);
+      if (response.status === 429) {
+        throw new Error('Too many conversions in a short time. Try again in a few minutes.');
+      }
       if (!response.ok) {
         const data = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(data?.error ?? `Błąd serwera (${response.status}).`);
+        throw new Error(data?.error ?? `Server error (${response.status}).`);
       }
       const blob = await response.blob();
-      const name = decodeURIComponent(response.headers.get('X-File-Name') ?? '') || 'dokument.pdf';
+      const name = decodeURIComponent(response.headers.get('X-File-Name') ?? '') || 'document.pdf';
       const url = URL.createObjectURL(blob);
       setResult({
         url,
@@ -146,7 +154,7 @@ export default function Home() {
       setPhase('done');
       download(url, name);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Konwersja nie powiodła się.');
+      setError(cause instanceof Error ? cause.message : 'The conversion failed.');
       setPhase('error');
     }
   }
@@ -156,8 +164,8 @@ export default function Home() {
       <header className="intro">
         <h1>Notion ZIP → PDF</h1>
         <p>
-          Wrzuć eksport HTML z Notion. Podstrony staną się ponumerowanymi sekcjami jednego dokumentu PDF ze spisem
-          treści i zakładkami.
+          Drop a Notion HTML export. Subpages become numbered sections of one PDF, with a table of contents and
+          bookmarks.
         </p>
       </header>
 
@@ -182,53 +190,53 @@ export default function Home() {
         {file ? (
           <>
             <strong>{file.name}</strong>
-            <span>{formatSize(file.size)} · kliknij, aby zmienić plik</span>
+            <span>{formatSize(file.size)} · click to pick another file</span>
           </>
         ) : (
           <>
-            <strong>Przeciągnij plik ZIP tutaj</strong>
-            <span>albo kliknij, aby wybrać</span>
+            <strong>Drop the ZIP file here</strong>
+            <span>or click to pick one</span>
           </>
         )}
       </label>
 
       <details className="help">
-        <summary>Jak wyeksportować stronę z Notion</summary>
+        <summary>How to export a page from Notion</summary>
         <ol>
-          <li>Otwórz stronę główną dokumentacji, menu „•••” w prawym górnym rogu, „Export”.</li>
-          <li>Export format: HTML. Włącz „Include subpages” oraz „Create folders for subpages”.</li>
-          <li>Pobrany plik ZIP wrzuć powyżej, bez rozpakowywania.</li>
+          <li>Open the top page of your docs, then the “•••” menu in the top right corner, “Export”.</li>
+          <li>Export format: HTML. Turn on “Include subpages” and “Create folders for subpages”.</li>
+          <li>Drop the downloaded ZIP above, without unpacking it.</li>
         </ol>
       </details>
 
       <details className="help">
-        <summary>Co dzieje się z plikiem</summary>
+        <summary>What happens to your file</summary>
         <ul>
-          <li>Plik jest przetwarzany w pamięci serwera i nigdzie nie jest zapisywany. Gotowy PDF trafia prosto do Ciebie.</li>
+          <li>The file is processed in server memory and never saved anywhere. The finished PDF goes straight back to you.</li>
           <li>
-            Pliki powyżej 4 MB czekają na konwersję w prywatnym magazynie Vercel Blob. Znikają zaraz po niej, a gdy
-            konwersja się nie odbędzie, usuwają się same najpóźniej po 2 dniach.
+            Files over 4 MB wait for the conversion in a private Vercel Blob store. They are deleted right after it, and
+            if the conversion never happens, they delete themselves within 2 days.
           </li>
-          <li>Bez kont, ciasteczek i analityki. Serwer działa na Vercel, w regionie USA.</li>
+          <li>No accounts, cookies or analytics. The server runs on Vercel, in a US region.</li>
         </ul>
       </details>
 
       <fieldset className="options" disabled={busy}>
-        <legend>Ustawienia dokumentu</legend>
+        <legend>Document settings</legend>
 
         <label className="field field-wide">
-          <span>Tytuł dokumentu</span>
+          <span>Document title</span>
           <input
             type="text"
             value={options.title}
-            placeholder="Domyślnie: tytuł strony głównej"
+            placeholder="Default: title of the top page"
             maxLength={200}
             onChange={(event) => set('title', event.target.value)}
           />
         </label>
 
         <label className="field">
-          <span>Format strony</span>
+          <span>Paper size</span>
           <select value={options.format} onChange={(event) => set('format', event.target.value as PaperFormat)}>
             <option value="A4">A4</option>
             <option value="Letter">Letter</option>
@@ -236,27 +244,27 @@ export default function Home() {
         </label>
 
         <label className="field">
-          <span>Nowa strona</span>
+          <span>Start a new page</span>
           <select value={options.pageBreaks} onChange={(event) => set('pageBreaks', event.target.value as PageBreakMode)}>
-            <option value="chapter">Przed każdym rozdziałem</option>
-            <option value="all">Przed każdą podstroną</option>
-            <option value="none">Bez wymuszania</option>
+            <option value="chapter">Before each chapter</option>
+            <option value="all">Before each subpage</option>
+            <option value="none">Only where the content ends</option>
           </select>
         </label>
 
         <label className="check">
           <input type="checkbox" checked={options.cover} onChange={(event) => set('cover', event.target.checked)} />
-          <span>Strona tytułowa</span>
+          <span>Cover page</span>
         </label>
 
         <label className="check">
           <input type="checkbox" checked={options.numbering} onChange={(event) => set('numbering', event.target.checked)} />
-          <span>Numeracja sekcji (1, 1.1, 1.1.1)</span>
+          <span>Section numbers (1, 1.1, 1.1.1)</span>
         </label>
 
         <label className="check">
           <input type="checkbox" checked={options.toc} onChange={(event) => set('toc', event.target.checked)} />
-          <span>Spis treści z numerami stron</span>
+          <span>Table of contents with page numbers</span>
         </label>
 
         <label className="check">
@@ -265,13 +273,13 @@ export default function Home() {
             checked={options.dropChildLinks}
             onChange={(event) => set('dropChildLinks', event.target.checked)}
           />
-          <span>Usuń z treści odnośniki do podstron</span>
+          <span>Remove links to subpages from the text</span>
         </label>
 
         {options.toc && (
           <>
             <label className="field">
-              <span>Nagłówek spisu treści</span>
+              <span>Table of contents heading</span>
               <input
                 type="text"
                 value={options.tocTitle}
@@ -280,7 +288,7 @@ export default function Home() {
               />
             </label>
             <label className="field">
-              <span>Poziomy w spisie treści</span>
+              <span>Levels in the table of contents</span>
               <select value={options.tocDepth} onChange={(event) => set('tocDepth', Number(event.target.value))}>
                 {[1, 2, 3, 4, 5, 6].map((depth) => (
                   <option key={depth} value={depth}>
@@ -294,28 +302,28 @@ export default function Home() {
       </fieldset>
 
       <button className="primary" type="button" disabled={!file || busy} onClick={convert}>
-        {phase === 'uploading' && `Wysyłanie… ${progress}%`}
-        {phase === 'converting' && `Konwersja… ${seconds} s`}
-        {!busy && 'Konwertuj do PDF'}
+        {phase === 'uploading' && `Uploading… ${progress}%`}
+        {phase === 'converting' && `Converting… ${seconds} s`}
+        {!busy && 'Convert to PDF'}
       </button>
 
       <div className="status" role="status" aria-live="polite">
-        {phase === 'converting' && <p>Duże eksporty z wieloma obrazami mogą potrzebować minuty lub dwóch.</p>}
+        {phase === 'converting' && <p>Large exports with many images can take a minute or two.</p>}
         {phase === 'error' && <p className="error">{error}</p>}
         {phase === 'done' && result && (
           <p className="done">
-            Gotowe: <strong>{result.name}</strong> ({formatSize(result.size)}
-            {result.pdfPages && `, ${result.pdfPages} str.`}
-            {result.notionPages && `, podstron Notion: ${result.notionPages}`}).{' '}
+            Done: <strong>{result.name}</strong> ({formatSize(result.size)}
+            {result.pdfPages && `, ${result.pdfPages} pages`}
+            {result.notionPages && `, ${result.notionPages} Notion pages`}).{' '}
             <a href={result.url} download={result.name}>
-              Pobierz ponownie
+              Download again
             </a>
           </p>
         )}
       </div>
 
       <footer className="foot">
-        <a href="https://github.com/Mysttic/notion-zip-to-pdf">Kod źródłowy i dokumentacja na GitHub</a>
+        <a href="https://github.com/Mysttic/notion-zip-to-pdf">Source code and documentation on GitHub</a>
       </footer>
     </main>
   );

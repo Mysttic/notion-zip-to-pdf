@@ -4,12 +4,12 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Notion ZIP → PDF',
-  description: 'Zamienia eksport HTML z Notion (z podstronami) w jeden dokument PDF z sekcjami i spisem treści.',
+  description: 'Turns a Notion HTML export with subpages into one PDF with numbered sections, a table of contents and bookmarks.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="pl">
+    <html lang="en">
       <body>{children}</body>
     </html>
   );
