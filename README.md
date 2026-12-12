@@ -4,7 +4,8 @@
 single document where every subpage is a numbered section, with a table of contents, page
 numbers and bookmarks.
 
-**Try it:** [notion-zip-to-pdf.vercel.app](https://notion-zip-to-pdf.vercel.app)
+**Try it:** [notion-zip-to-pdf.programistticsolutions.com](https://notion-zip-to-pdf.programistticsolutions.com) ·
+**About it, with a sample PDF:** [programistticsolutions.com/notion-zip-to-pdf](https://programistticsolutions.com/notion-zip-to-pdf/)
 
 ![The upload page with an export picked and the document settings](docs/img/app.png)
 

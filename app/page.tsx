@@ -323,7 +323,8 @@ export default function Home() {
       </div>
 
       <footer className="foot">
-        <a href="https://github.com/Mysttic/notion-zip-to-pdf">Source code and documentation on GitHub</a>
+        <a href="https://programistticsolutions.com/notion-zip-to-pdf/">How it works and a sample PDF</a>
+        <a href="https://github.com/Mysttic/notion-zip-to-pdf">Source code on GitHub</a>
       </footer>
     </main>
   );
