@@ -1,0 +1,141 @@
+name: Release
+
+# Releases come from VERSION.md, as in the other Mysttic projects. The workflow
+# starts only when a push to main changes that file, in practice a merged
+# develop -> main pull request that raised the number. It checks that every
+# copy of the version and the CHANGELOG.md section agree, runs the tests and
+# the build, tags the GitHub release `v<version>` with the changelog section as
+# its notes, and drafts the social post about it in the Notion calendar.
+#
+# Vercel deploys main on its own; this workflow does not deploy anything.
+#
+# It can be started by hand from the Actions tab, with `force` to tag a version
+# again. The social post can be redone on its own with social-post.yml.
+
+on:
+  push:
+    branches: [main]
+    paths: [VERSION.md]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Tag and release even though this version is already tagged
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A release in flight is never cut short.
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.decide.outputs.version }}
+      tag: ${{ steps.decide.outputs.tag }}
+      publishing: ${{ steps.decide.outputs.publishing }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check release metadata
+        run: npm run release:check
+
+      - name: Is this version still unreleased?
+        id: decide
+        env:
+          FORCE: ${{ inputs.force || 'false' }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Releases go out from main only; this run is on $GITHUB_REF."
+            exit 1
+          fi
+          version="$(node scripts/version.mjs current)"
+          tag="v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ "$FORCE" = "true" ]; then
+            echo "::notice::force requested, releasing $tag again."
+            echo "publishing=true" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "::notice::$tag is already released, nothing to do. Raise the version with node scripts/version.mjs bump, or start this workflow by hand with force."
+            echo "publishing=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publishing=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    name: Verify and release
+    needs: version
+    if: needs.version.outputs.publishing == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Write the release notes
+        run: |
+          set -euo pipefail
+          node scripts/version.mjs notes > release-notes.md
+          {
+            echo
+            echo "## Try it"
+            echo
+            echo "https://notion-zip-to-pdf.programistticsolutions.com"
+          } >> release-notes.md
+          cat release-notes.md
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force || 'false' }}
+        run: |
+          set -euo pipefail
+          if [ "$FORCE" = "true" ]; then
+            gh release delete "$TAG" --yes --cleanup-tag || true
+          fi
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --notes-file release-notes.md
+          echo "Released $TAG" >> "$GITHUB_STEP_SUMMARY"
+
+  # The social post draft in the Notion calendar (see social-post.yml). It
+  # depends on the release only, and a Notion failure ends in a warning, not a
+  # failed release.
+  social-post:
+    name: Social post draft
+    needs: [version, release]
+    if: needs.version.outputs.publishing == 'true'
+    uses: ./.github/workflows/social-post.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets:
+      NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+      NOTION_CALENDAR_DATA_SOURCE_ID: ${{ secrets.NOTION_CALENDAR_DATA_SOURCE_ID }}

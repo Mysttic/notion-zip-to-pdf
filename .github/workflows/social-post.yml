@@ -1,0 +1,73 @@
+name: Social post
+
+# Drafts the LinkedIn / Facebook post about a release as an entry in the Notion
+# calendar "Zadania", the way post-bmc.yml does it in MystticRock. The post is
+# published by hand or by an agent from that entry. Runs two ways:
+# - from release.yml (job `social-post`) after every release;
+# - by hand: Run workflow with a version makes the entry for an existing
+#   release (after a Notion error, say); "Preview only" prints it without saving.
+#
+# What goes into the entry is described in scripts/social-post.mjs. One entry
+# per release: a second run finds it by Link or title.
+#
+# Secrets: NOTION_TOKEN (a Notion integration with Read content and Insert
+# content, connected to the "Zadania" database only) and
+# NOTION_CALENDAR_DATA_SOURCE_ID (that database's data source id). Without them
+# the run ends with a warning.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version X.Y.Z; the release vX.Y.Z exists on GitHub
+        required: true
+        type: string
+    secrets:
+      NOTION_TOKEN:
+        required: false
+      NOTION_CALENDAR_DATA_SOURCE_ID:
+        required: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version X.Y.Z (an existing release vX.Y.Z)
+        required: true
+        type: string
+      preview:
+        description: Preview only, without saving to Notion
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    name: Draft in the Notion calendar
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One run at a time: two parallel runs for one version could both miss the entry and add two.
+    concurrency:
+      group: social-post
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Entry in the Notion calendar
+        continue-on-error: true
+        env:
+          VERSION: ${{ inputs.version }}
+          PREVIEW: ${{ inputs.preview == true }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_CALENDAR_DATA_SOURCE_ID: ${{ secrets.NOTION_CALENDAR_DATA_SOURCE_ID }}
+        run: |
+          if [ "$PREVIEW" = "true" ]; then
+            node scripts/social-post.mjs --version "$VERSION" --dry-run
+          else
+            node scripts/social-post.mjs --version "$VERSION"
+          fi

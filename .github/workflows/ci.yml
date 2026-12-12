@@ -1,0 +1,80 @@
+name: CI
+
+# Verification runs for one case only, as in the other Mysttic projects: a pull
+# request from `develop` into `main`, which is a release. Feature branches and
+# pushes start nothing, to save Actions minutes; `release.yml` runs the same
+# checks again after the merge.
+#
+# A pull request into `main` from any other branch starts no job, and GitHub
+# shows such a run as green (a skipped job counts as a success). Changes go to
+# `main` through `develop`; another branch can be checked by hand with
+# Run workflow.
+
+on:
+  pull_request:
+    branches: [main]
+    # `**.md`, not `**/*.md`: in GitHub's filters `**/*.md` needs a literal `/`
+    # and would miss README.md and CHANGELOG.md in the root. VERSION.md is
+    # markdown too, but a release pull request always changes code alongside it
+    # or is checked by hand.
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    # `branches:` above filters the target only; the source branch is checked
+    # here. `github.head_ref` is empty for a manual run, hence the first arm.
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      # node:fs only, so it runs before `npm ci` and answers in a second.
+      - name: Check release metadata
+        run: npm run release:check
+
+      # A pull request into main is a release, so it has to raise the number.
+      - name: Is the version higher than on main?
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin main
+          if git show FETCH_HEAD:VERSION.md > "$RUNNER_TEMP/main-VERSION.md" 2>/dev/null; then
+            released="$(node scripts/version.mjs current --file "$RUNNER_TEMP/main-VERSION.md")"
+            echo "main is at $released"
+            node scripts/version.mjs check --against "$released"
+          else
+            echo "main has no VERSION.md yet: first versioned release."
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # Shows the Notion entry the release would create, without saving it.
+      - name: Preview the social post draft
+        run: node scripts/social-post.mjs --dry-run
