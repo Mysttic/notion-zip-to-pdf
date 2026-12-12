@@ -1,24 +1,19 @@
 name: CI
 
-# Verification runs for one case only, as in the other Mysttic projects: a pull
-# request from `develop` into `main`, which is a release. Feature branches and
-# pushes start nothing, to save Actions minutes; `release.yml` runs the same
-# checks again after the merge.
+# Verification runs for release pull requests only: from a `release/X.Y.Z`
+# branch (cut from `develop`) or from `develop` itself into `main`. Feature
+# branches and pushes start nothing, to save Actions minutes; `release.yml`
+# runs the same checks again after the merge.
 #
 # A pull request into `main` from any other branch starts no job, and GitHub
-# shows such a run as green (a skipped job counts as a success). Changes go to
-# `main` through `develop`; another branch can be checked by hand with
-# Run workflow.
+# shows such a run as green (a skipped job counts as a success). Another
+# branch can be checked by hand with Run workflow.
 
 on:
   pull_request:
     branches: [main]
-    # `**.md`, not `**/*.md`: in GitHub's filters `**/*.md` needs a literal `/`
-    # and would miss README.md and CHANGELOG.md in the root. VERSION.md is
-    # markdown too, but a release pull request always changes code alongside it
-    # or is checked by hand.
-    paths-ignore:
-      - '**.md'
+    # No path filter: a release pull request is always checked, even one that
+    # only touches VERSION.md and CHANGELOG.md.
       - 'docs/**'
       - 'LICENSE'
   workflow_dispatch:
@@ -34,7 +29,10 @@ jobs:
   verify:
     # `branches:` above filters the target only; the source branch is checked
     # here. `github.head_ref` is empty for a manual run, hence the first arm.
-    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'develop'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      github.head_ref == 'develop' ||
+      startsWith(github.head_ref, 'release/')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

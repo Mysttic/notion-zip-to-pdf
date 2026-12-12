@@ -2,7 +2,7 @@ name: Release
 
 # Releases come from VERSION.md, as in the other Mysttic projects. The workflow
 # starts only when a push to main changes that file, in practice a merged
-# develop -> main pull request that raised the number. It checks that every
+# release/X.Y.Z -> main pull request that raised the number. It checks that every
 # copy of the version and the CHANGELOG.md section agree, runs the tests and
 # the build, tags the GitHub release `v<version>` with the changelog section as
 # its notes, and drafts the social post about it in the Notion calendar.

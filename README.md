@@ -177,14 +177,15 @@ The conversion function may run for up to 300 seconds (`maxDuration` in
 
 ## Releases
 
-Work goes to `develop`; a release is a pull request from `develop` into `main`, the same flow
-as in the other Mysttic projects.
+Work goes to `develop`. A release gets its own branch `release/X.Y.Z`, cut from `develop`, and
+a pull request from that branch into `main`.
 
 1. Write the changes under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) as you go.
 2. Raise the version with `node scripts/version.mjs bump patch` (or `minor`, `major`). It
    updates [VERSION.md](VERSION.md), `package.json` and `package-lock.json`, and dates the
    Unreleased section. Add a sentence or two on what the release is about at the top of it.
-3. Open the pull request from `develop` into `main`. [CI](.github/workflows/ci.yml) checks that
+3. Create `release/X.Y.Z` from `develop` and open the pull request from it into `main`.
+   [CI](.github/workflows/ci.yml) checks that
    the version is consistent and higher than on `main`, then runs the type check, the tests
    and the build.
 4. After the merge, [Release](.github/workflows/release.yml) runs the checks again, tags
