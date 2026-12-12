@@ -1,5 +1,5 @@
 import { del, get } from '@vercel/blob';
-import { MAX_ZIP_BYTES, UserError } from '@/lib/limits';
+import { MAX_ZIP_BYTES, UserError, checkDocumentSize } from '@/lib/limits';
 import { buildDocument } from '@/lib/notion';
 import { parseOptions } from '@/lib/options';
 import { RENDER_ORIGIN, renderPdf } from '@/lib/pdf';
@@ -8,6 +8,9 @@ import { readZip } from '@/lib/unzip';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
+
+/** Time kept back from maxDuration for reading the upload, cleanup and sending the PDF. */
+const RESPONSE_MARGIN_MS = 15_000;
 
 /** Pathnames issued by the upload route: uploads/<uuid>.zip */
 const BLOB_PATH = /^uploads\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.zip$/;
@@ -62,6 +65,7 @@ function fileName(title: string): string {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const deadline = Date.now() + maxDuration * 1000 - RESPONSE_MARGIN_MS;
   let blobPath: string | null = null;
   try {
     let input: Input;
@@ -79,7 +83,8 @@ export async function POST(request: Request): Promise<Response> {
     const entries = readZip(input.zip);
     const fallbackTitle = input.name.replace(/\.zip$/i, '').trim();
     const document = await buildDocument(entries, options, fallbackTitle, RENDER_ORIGIN);
-    const { pdf, pages } = await renderPdf(document, entries);
+    checkDocumentSize(document.pageCount, Buffer.byteLength(document.html));
+    const { pdf, pages } = await renderPdf(document, entries, deadline);
 
     const name = fileName(document.title);
     // Sent as a stream, without Content-Length.

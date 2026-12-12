@@ -58,8 +58,14 @@ archive are unpacked as well.
 The last setting removes the "link to page" blocks, since each of those subpages follows as its
 own section anyway. Links written inside text stay and point into the PDF.
 
-Limits: the ZIP may have up to 100 MB, and up to 400 MB once unpacked. Conversion usually
-takes a few seconds; an export full of large images can take a minute or two.
+Limits: the ZIP may have up to 100 MB, and up to 400 MB once unpacked. The export may have up
+to 500 pages and 30 MB of merged HTML, because printing time and memory grow with the amount
+of text, not with the size of the ZIP: a 2 MB archive of a few thousand text pages would run
+the server out of time. A bigger export is refused before printing starts, with a message
+that says how many pages it has; export a smaller part, for example one subpage at a time.
+Conversion usually takes a few seconds; an export full of large images, or with hundreds of
+pages, can take a minute or two. When there is no time left to print the document twice, the
+table of contents comes without page numbers instead of the conversion failing.
 
 ## What happens to your notes
 
@@ -129,6 +135,10 @@ For full control, run the app on your own computer or deploy your own copy, see 
 | `lib/pdf.ts` | printing in Chromium, page numbers in the table of contents, bookmarks |
 | `lib/fonts.ts` | bundled fonts served to the browser from memory |
 | `scripts/make-fixture.mjs` | builds a sample export for testing |
+| `scripts/stress.mjs` | builds large synthetic exports and times their conversion |
+| `scripts/version.mjs` | the release number and the files that repeat it |
+| `scripts/social-post.mjs` | drafts the post about a release in the Notion calendar |
+| `test/` | unit tests ([Vitest](https://vitest.dev)) |
 
 ## Run it locally
 
@@ -143,6 +153,11 @@ Open [http://localhost:3000](http://localhost:3000). If Chrome is not found, poi
 in `.env.local` to Chrome or Edge. Locally there is no 4 MB limit and no Blob store is needed.
 `npm run fixture` writes a sample export to `fixtures/notion-export.zip`.
 
+`npm test` runs the unit tests and `npm run typecheck` the type check. `npm run stress` builds
+large synthetic exports in `fixtures/`, and with `--url` sends them to a running app and times
+each conversion, for example `npm run stress -- --pages 200,500 --url http://localhost:3000`.
+It is meant to be run by hand: a big export takes minutes and gigabytes of memory.
+
 ## Deploy your own copy
 
 1. Import the repository in Vercel. Next.js is detected; no settings are needed.
@@ -153,11 +168,32 @@ in `.env.local` to Chrome or Edge. Locally there is no 4 MB limit and no Blob st
    vercel blob create-store notion-zip-uploads --access private --yes
    ```
 
-3. Optionally change the limits with `MAX_ZIP_MB` and `MAX_UNZIPPED_MB`, see
-   [.env.example](.env.example).
+3. Optionally change the limits with `MAX_ZIP_MB`, `MAX_UNZIPPED_MB`, `MAX_PAGES` and
+   `MAX_HTML_MB`, see [.env.example](.env.example). On Vercel's default 2 GB of memory, keep
+   `MAX_PAGES` at 500 or lower.
 
 The conversion function may run for up to 300 seconds (`maxDuration` in
 `app/api/convert/route.ts`).
+
+## Releases
+
+Work goes to `develop`. A release gets its own branch `release/X.Y.Z`, cut from `develop`, and
+a pull request from that branch into `main`.
+
+1. Write the changes under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) as you go.
+2. Raise the version with `node scripts/version.mjs bump patch` (or `minor`, `major`). It
+   updates [VERSION.md](VERSION.md), `package.json` and `package-lock.json`, and dates the
+   Unreleased section. Add a sentence or two on what the release is about at the top of it.
+3. Create `release/X.Y.Z` from `develop` and open the pull request from it into `main`.
+   [CI](.github/workflows/ci.yml) checks that the version is consistent and higher than on
+   `main`, then runs the type check, the tests and the build. At the same time
+   [Social post](.github/workflows/social-post.yml) adds an entry to the Notion calendar with
+   the post about the release ready to copy, dated at least a day ahead and three days after
+   the previous post, so the post can be prepared before the merge. It needs the repository
+   secrets `NOTION_TOKEN` and `NOTION_CALENDAR_DATA_SOURCE_ID`; without them it only warns.
+4. After the merge, [Release](.github/workflows/release.yml) runs the checks again, tags
+   `v<version>`, publishes the GitHub release with the changelog section as its notes, and
+   points the Notion entry at the release. Vercel deploys `main` by itself.
 
 ## Known limitations
 

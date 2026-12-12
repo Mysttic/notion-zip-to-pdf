@@ -1,0 +1,93 @@
+name: Social post
+
+# Drafts the LinkedIn / Facebook post about a release as an entry in the Notion
+# calendar "Zadania". The post has to be ready before the release goes out, so
+# the entry is made when the release pull request is opened:
+# - pull request from `release/X.Y.Z` into `main` (opened, reopened, or a new
+#   push): makes the entry for the version in VERSION.md, with Link to the
+#   pull request. Later runs find it and add nothing.
+# - from release.yml (job `social-post`) after the merge: points the entry's
+#   Link at the GitHub release, or makes the entry if there is none.
+# - by hand: Run workflow with a version; "Preview only" prints the entry
+#   without saving.
+#
+# What goes into the entry is described in scripts/social-post.mjs.
+#
+# Secrets: NOTION_TOKEN (a Notion integration with Read content, Update content
+# and Insert content, connected to the "Zadania" database only) and
+# NOTION_CALENDAR_DATA_SOURCE_ID (that database's data source id). Without them
+# the run ends with a warning and nothing else fails.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+  workflow_call:
+    inputs:
+      version:
+        description: Version X.Y.Z
+        required: true
+        type: string
+      link:
+        description: Address the entry links to
+        required: true
+        type: string
+    secrets:
+      NOTION_TOKEN:
+        required: false
+      NOTION_CALENDAR_DATA_SOURCE_ID:
+        required: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version X.Y.Z
+        required: true
+        type: string
+      link:
+        description: Address the entry links to (default the GitHub release vX.Y.Z)
+        required: false
+        type: string
+      preview:
+        description: Preview only, without saving to Notion
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  post:
+    name: Draft in the Notion calendar
+    # Only release pull requests from this repository (a fork gets no secrets).
+    if: >-
+      github.event_name != 'pull_request' ||
+      (startsWith(github.head_ref, 'release/') &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # One run at a time: two parallel runs for one version could both miss the entry and add two.
+    concurrency:
+      group: social-post
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Entry in the Notion calendar
+        continue-on-error: true
+        env:
+          VERSION: ${{ inputs.version }}
+          LINK: ${{ inputs.link || github.event.pull_request.html_url }}
+          PREVIEW: ${{ inputs.preview == true }}
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_CALENDAR_DATA_SOURCE_ID: ${{ secrets.NOTION_CALENDAR_DATA_SOURCE_ID }}
+        run: |
+          args=()
+          if [ -n "$VERSION" ]; then args+=(--version "$VERSION"); fi
+          if [ -n "$LINK" ]; then args+=(--link "$LINK"); fi
+          if [ "$PREVIEW" = "true" ]; then args+=(--dry-run); fi
+          node scripts/social-post.mjs "${args[@]}"

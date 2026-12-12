@@ -1,6 +1,14 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFRef } from 'pdf-lib';
-import puppeteer, { TimeoutError, type Browser, type HTTPRequest, type PDFOptions } from 'puppeteer-core';
+import puppeteer, {
+  ConnectionClosedError,
+  ProtocolError,
+  TimeoutError,
+  type Browser,
+  type HTTPRequest,
+  type PDFOptions,
+} from 'puppeteer-core';
 import { FONT_ROUTE, readFont } from './fonts';
+import { UserError } from './limits';
 import { ZIP_ROUTE, type BuiltDocument, type OutlineEntry } from './notion';
 import type { Entries } from './unzip';
 
@@ -11,6 +19,25 @@ import type { Entries } from './unzip';
 export const RENDER_ORIGIN = 'https://notion-export.invalid';
 
 const LOAD_TIMEOUT_MS = 90_000;
+
+/** Below this many milliseconds left, a print is not even started. */
+const MIN_PRINT_MS = 5_000;
+
+/**
+ * Whether the second print, the one with page numbers in the table of contents,
+ * fits in the time left. It takes about as long as the first one; the margin
+ * covers adding bookmarks and sending the PDF.
+ */
+export function secondPassFits(firstPassMs: number, remainingMs: number): boolean {
+  return remainingMs > firstPassMs * 1.25 + MIN_PRINT_MS;
+}
+
+function tooSlow(): UserError {
+  return new UserError(
+    'The export took too long to print. Export a smaller part of the workspace, for example one subpage at a time.',
+    504,
+  );
+}
 
 const MIME: Record<string, string> = {
   png: 'image/png',
@@ -30,7 +57,7 @@ export interface RenderResult {
   pages: number;
 }
 
-async function launchBrowser(): Promise<Browser> {
+async function launchBrowser(protocolTimeout: number): Promise<Browser> {
   if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
     const { default: chromium } = await import('@sparticuz/chromium');
     chromium.setGraphicsMode = false;
@@ -38,11 +65,16 @@ async function launchBrowser(): Promise<Browser> {
       args: await puppeteer.defaultArgs({ args: chromium.args, headless: 'shell' }),
       executablePath: await chromium.executablePath(),
       headless: 'shell',
+      protocolTimeout,
     });
   }
   // Local development uses the installed browser.
   const executablePath = process.env.CHROME_PATH;
-  return puppeteer.launch(executablePath ? { executablePath, headless: true } : { channel: 'chrome', headless: true });
+  return puppeteer.launch(
+    executablePath
+      ? { executablePath, headless: true, protocolTimeout }
+      : { channel: 'chrome', headless: true, protocolTimeout },
+  );
 }
 
 /** Remote requests are limited to public hosts, so the renderer cannot be pointed at internal addresses. */
@@ -189,8 +221,15 @@ function fillToc(numbers: Record<string, number> | null): void {
   });
 }
 
-export async function renderPdf(doc: BuiltDocument, entries: Entries): Promise<RenderResult> {
-  const browser = await launchBrowser();
+/**
+ * Prints the document. `deadline` (a Date.now() value) is when the response
+ * must be on its way; every step is sized to finish before it.
+ */
+export async function renderPdf(doc: BuiltDocument, entries: Entries, deadline: number): Promise<RenderResult> {
+  const remaining = (): number => deadline - Date.now();
+  if (remaining() < MIN_PRINT_MS) throw tooSlow();
+  // One protocol call (a print) may use all the time left, but not more.
+  const browser = await launchBrowser(remaining());
   try {
     const page = await browser.newPage();
     // The archive is untrusted input: no scripts, and no network beyond the rules in route().
@@ -203,7 +242,11 @@ export async function renderPdf(doc: BuiltDocument, entries: Entries): Promise<R
     });
 
     try {
-      await page.goto(`${RENDER_ORIGIN}/index.html`, { waitUntil: 'load', timeout: LOAD_TIMEOUT_MS });
+      await page.goto(`${RENDER_ORIGIN}/index.html`, {
+        waitUntil: 'load',
+        // Leave at least half of the time left for printing.
+        timeout: Math.max(1_000, Math.min(LOAD_TIMEOUT_MS, remaining() / 2)),
+      });
     } catch (error) {
       // A remote image that never answers must not sink the whole conversion.
       if (!(error instanceof TimeoutError)) throw error;
@@ -217,13 +260,33 @@ export async function renderPdf(doc: BuiltDocument, entries: Entries): Promise<R
       outline: false,
       timeout: 0,
     };
+    if (remaining() < MIN_PRINT_MS) throw tooSlow();
     if (doc.tocSectionIds.length > 0) {
       // Two passes: the first one finds out where sections land, the second
       // one prints the same layout with page numbers filled in.
+      const started = Date.now();
       const draft = await page.pdf({ ...options, tagged: false });
+      if (!secondPassFits(Date.now() - started, remaining())) {
+        // No time for a second print: return the first one, whose table of
+        // contents has links but no page numbers, rather than fail.
+        return await addOutline(draft, doc.outline);
+      }
       await page.evaluate(fillToc, await readSectionPages(draft, doc.tocSectionIds));
     }
     return await addOutline(await page.pdf(options), doc.outline);
+  } catch (error) {
+    // A print that runs out of time surfaces as a protocol timeout.
+    if (error instanceof TimeoutError || (error instanceof ProtocolError && /timed out/i.test(error.message))) {
+      throw tooSlow();
+    }
+    // Chromium closing mid-print almost always means it ran out of memory.
+    if (error instanceof ConnectionClosedError) {
+      throw new UserError(
+        'The export is too large to print. Export a smaller part of the workspace, for example one subpage at a time.',
+        413,
+      );
+    }
+    throw error;
   } finally {
     await browser.close().catch(() => undefined);
   }
