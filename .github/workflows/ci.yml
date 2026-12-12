@@ -71,6 +71,6 @@ jobs:
       - name: Build
         run: npm run build
 
-      # Shows the Notion entry the release would create, without saving it.
+      # The entry itself is made by social-post.yml; this checks that the draft builds.
       - name: Preview the social post draft
-        run: node scripts/social-post.mjs --dry-run
+        run: node scripts/social-post.mjs --dry-run --link "${{ github.event.pull_request.html_url || 'https://github.com' }}"

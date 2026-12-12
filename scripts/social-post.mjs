@@ -1,18 +1,24 @@
 #!/usr/bin/env node
 /**
  * Drafts the social media post about a release as an entry in the Notion
- * calendar "Zadania", the way post-bmc.ps1 does it for MystticRock. The post is
- * published by hand (or by an agent) from the entry, so the entry holds the
- * text to copy: a LinkedIn / Facebook version and a short one, built from the
- * CHANGELOG.md section of the version, plus the full section in a toggle.
+ * calendar "Zadania". The post is prepared from the entry before the release
+ * pull request is merged, so the entry is made when that pull request
+ * (release/X.Y.Z -> main) is opened, and holds the text to copy: a LinkedIn /
+ * Facebook version and a short one, built from the CHANGELOG.md section of the
+ * version, plus the full section in a toggle.
  *
- *   node scripts/social-post.mjs [--version X.Y.Z] [--dry-run] [--today YYYY-MM-DD]
+ *   node scripts/social-post.mjs [--version X.Y.Z] [--link URL] [--dry-run] [--today YYYY-MM-DD]
  *
  * The entry: title "Notion ZIP → PDF X.Y.Z: <first sentence>", Typ "Post BMC"
  * ("Post BMC - Patch" for X.Y.Z with Z > 0), Status "Planowany", Link to the
- * GitHub release, Termin at the earliest tomorrow (Polish date) and at least
- * 3 days after the latest Termin of any post entry. An entry with the same Link
- * or title means the version has one already, so a second run adds nothing.
+ * pull request (--link), Termin at the earliest tomorrow (Polish date) and at
+ * least 3 days after the latest Termin of any post entry.
+ *
+ * One entry per version: an entry whose title starts with "Notion ZIP → PDF
+ * X.Y.Z" means the version has one already. Then a run only points its Link at
+ * --link when that differs; the release workflow does that after the merge,
+ * with the address of the GitHub release, and creates the entry if the pull
+ * request step never did.
  *
  * Secrets come in NOTION_TOKEN and NOTION_CALENDAR_DATA_SOURCE_ID (the same
  * names as in MystticRock). Without them --dry-run prints the entry; a real run
@@ -170,8 +176,9 @@ export function pageContent(post, blocks, kindName) {
     heading2('Grafiki'),
     paragraph('Zrzut ekranu aplikacji albo strony PDF, jeśli zmiana jest widoczna.'),
     heading2('Przed publikacją'),
-    todo('Sprawdzić, że wersja działa na produkcji'),
     todo('Dopracować tekst posta'),
+    todo('Scalić PR release → main (wydanie)'),
+    todo('Sprawdzić, że wersja działa na produkcji'),
     block('toggle', { rich_text: richText('Pełny changelog'), children: full }),
   ];
 }
@@ -188,10 +195,10 @@ function preview(blocks, indent = '') {
 
 // ---------------------------------------------------------------- Notion API
 
-async function notion(path, body, what) {
+async function notion(path, body, what, method = 'POST') {
   for (let attempt = 1; ; attempt += 1) {
     const response = await fetch(`https://api.notion.com/v1/${path}`, {
-      method: 'POST',
+      method,
       headers: {
         Authorization: `Bearer ${process.env.NOTION_TOKEN}`,
         'Notion-Version': NOTION_VERSION,
@@ -214,12 +221,18 @@ async function notion(path, body, what) {
 
 const postTypeFilter = { or: POST_TYPES.map((name) => ({ property: 'Typ', select: { equals: name } })) };
 
-async function findExisting(dataSource, link, title) {
+async function findExisting(dataSource, version) {
+  const prefix = `${PRODUCT} ${version}`;
   const body = {
     filter: {
       and: [
         postTypeFilter,
-        { or: [{ property: 'Link', url: { equals: link } }, { property: 'Zadanie', title: { equals: title } }] },
+        {
+          or: [
+            { property: 'Zadanie', title: { equals: prefix } },
+            { property: 'Zadanie', title: { starts_with: `${prefix}:` } },
+          ],
+        },
       ],
     },
     page_size: 1,
@@ -271,7 +284,12 @@ function summary(text) {
 
 async function main() {
   const { values } = parseArgs({
-    options: { version: { type: 'string' }, 'dry-run': { type: 'boolean', default: false }, today: { type: 'string' } },
+    options: {
+      version: { type: 'string' },
+      link: { type: 'string' },
+      'dry-run': { type: 'boolean', default: false },
+      today: { type: 'string' },
+    },
   });
   const read = (name) => readFileSync(new URL(name, ROOT), 'utf8');
   const version =
@@ -283,7 +301,8 @@ async function main() {
   const patch = Number(version.split('.')[2]) > 0;
   const type = patch ? 'Post BMC - Patch' : 'Post BMC';
   const title = post.lead ? `${PRODUCT} ${version}: ${post.lead}` : `${PRODUCT} ${version}`;
-  const link = `${REPO_URL}/releases/tag/v${version}`;
+  const link = values.link || `${REPO_URL}/releases/tag/v${version}`;
+  if (!/^https:\/\//.test(link)) throw new Error(`--link must be an https address (got "${link}")`);
 
   const token = process.env.NOTION_TOKEN;
   const dataSource = (process.env.NOTION_CALENDAR_DATA_SOURCE_ID ?? '').replace(/^collection:\/\//, '').trim();
@@ -292,9 +311,17 @@ async function main() {
 
   let latest = null;
   if (connected) {
-    const existing = await findExisting(dataSource, link, title);
+    const existing = await findExisting(dataSource, version);
     if (existing) {
-      summary(`The entry "${title}" is already in the Notion calendar (${existing.url}), not adding another.`);
+      const current = existing.properties?.Link?.url;
+      if (current === link) {
+        summary(`The entry for ${version} is already in the Notion calendar (${existing.url}), not adding another.`);
+      } else if (values['dry-run']) {
+        summary(`The entry for ${version} is in the Notion calendar (${existing.url}); a real run would set its Link to ${link}.`);
+      } else {
+        await notion(`pages/${existing.id}`, { properties: { Link: { url: link } } }, 'updating the Link', 'PATCH');
+        summary(`The entry for ${version} is in the Notion calendar (${existing.url}); its Link now points to ${link}.`);
+      }
       return;
     }
     latest = await latestTermin(dataSource);

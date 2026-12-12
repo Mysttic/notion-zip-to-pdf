@@ -185,16 +185,15 @@ a pull request from that branch into `main`.
    updates [VERSION.md](VERSION.md), `package.json` and `package-lock.json`, and dates the
    Unreleased section. Add a sentence or two on what the release is about at the top of it.
 3. Create `release/X.Y.Z` from `develop` and open the pull request from it into `main`.
-   [CI](.github/workflows/ci.yml) checks that
-   the version is consistent and higher than on `main`, then runs the type check, the tests
-   and the build.
+   [CI](.github/workflows/ci.yml) checks that the version is consistent and higher than on
+   `main`, then runs the type check, the tests and the build. At the same time
+   [Social post](.github/workflows/social-post.yml) adds an entry to the Notion calendar with
+   the post about the release ready to copy, dated at least a day ahead and three days after
+   the previous post, so the post can be prepared before the merge. It needs the repository
+   secrets `NOTION_TOKEN` and `NOTION_CALENDAR_DATA_SOURCE_ID`; without them it only warns.
 4. After the merge, [Release](.github/workflows/release.yml) runs the checks again, tags
-   `v<version>` and publishes the GitHub release with the changelog section as its notes.
-   Vercel deploys `main` by itself.
-5. [Social post](.github/workflows/social-post.yml) then adds an entry to the Notion calendar
-   with the post about the release ready to copy, dated at least a day ahead and three days
-   after the previous post. It needs the repository secrets `NOTION_TOKEN` and
-   `NOTION_CALENDAR_DATA_SOURCE_ID`; without them the release still goes out, with a warning.
+   `v<version>`, publishes the GitHub release with the changelog section as its notes, and
+   points the Notion entry at the release. Vercel deploys `main` by itself.
 
 ## Known limitations
 

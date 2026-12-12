@@ -5,7 +5,7 @@ name: Release
 # release/X.Y.Z -> main pull request that raised the number. It checks that every
 # copy of the version and the CHANGELOG.md section agree, runs the tests and
 # the build, tags the GitHub release `v<version>` with the changelog section as
-# its notes, and drafts the social post about it in the Notion calendar.
+# its notes, and points the Notion entry of the social post at the release.
 #
 # Vercel deploys main on its own; this workflow does not deploy anything.
 #
@@ -126,9 +126,10 @@ jobs:
             --notes-file release-notes.md
           echo "Released $TAG" >> "$GITHUB_STEP_SUMMARY"
 
-  # The social post draft in the Notion calendar (see social-post.yml). It
-  # depends on the release only, and a Notion failure ends in a warning, not a
-  # failed release.
+  # The social post entry in the Notion calendar was made when the release pull
+  # request was opened (see social-post.yml); this points its Link at the
+  # release, or makes it if it is missing. A Notion failure ends in a warning,
+  # not a failed release.
   social-post:
     name: Social post draft
     needs: [version, release]
@@ -136,6 +137,7 @@ jobs:
     uses: ./.github/workflows/social-post.yml
     with:
       version: ${{ needs.version.outputs.version }}
+      link: https://github.com/${{ github.repository }}/releases/tag/${{ needs.version.outputs.tag }}
     secrets:
       NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
       NOTION_CALENDAR_DATA_SOURCE_ID: ${{ secrets.NOTION_CALENDAR_DATA_SOURCE_ID }}
